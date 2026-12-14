@@ -1,0 +1,19 @@
+rules_version = '2';
+service cloud.firestore { match /databases/{db}/documents {
+  function admin() { return request.auth != null && request.auth.token.email == 'pertim.studio@gmail.com' && request.auth.token.email_verified; }
+  function own(u) { return request.auth != null && request.auth.uid == u; }
+  match /nicks/{n} {
+    allow get: if true;
+    allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
+      && request.resource.data.email == request.auth.token.email
+      && (n != 'pertimstudio' || request.auth.token.email == 'pertim.studio@gmail.com');
+  }
+  match /chats/{u} {
+    allow read, write: if own(u) || admin();
+    match /messages/{m} {
+      allow read: if own(u) || admin();
+      allow create: if admin() || (own(u) && request.resource.data.from == 'user');
+    }
+  }
+  match /bans/{u} { allow read, write: if admin(); }
+}}
