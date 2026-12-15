@@ -29,3 +29,20 @@ input[type=checkbox]{width:auto;margin-right:8px}:focus-visible{outline:3px soli
 @media(max-width:860px){#burger{display:block}nav{display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;background:var(--panel);padding:18px}nav.open{display:flex}.hero{grid-template-columns:1fr}.hero img{width:70%;margin:auto}.brand{font-size:0}}
 @media(prefers-reduced-motion:reduce){body:before{animation:none!important}}
 .box h3{font-size:1rem;margin:22px 0 6px}
+/* Telegram-кнопка в шапке */
+.tg{background:var(--panel);color:var(--text);border-radius:99px;padding:7px 14px;font:800 .8rem Manrope,sans-serif;white-space:nowrap;flex-shrink:0}
+.tg:hover{filter:brightness(1.12)}
+/* Раздел «Проекты» */
+.cards.projects{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.proj img{width:100%;height:180px;object-fit:cover;border-radius:10px;display:block;background:var(--bg)}
+.proj h3{margin:12px 0 4px;font-size:1.05rem}
+.proj p{margin:0 0 12px;color:var(--muted);font-size:.92rem}
+.proj .row{flex-wrap:wrap;gap:8px}
+.empty{grid-column:1/-1;text-align:center;color:var(--muted);background:var(--panel);border-radius:16px;padding:46px 20px}
+.hint{color:var(--muted);font-size:.82rem;margin:2px 0 6px;min-height:1.1em}
+/* Модальное окно добавления проекта */
+.modal{position:fixed;inset:0;z-index:8;display:flex;justify-content:center;align-items:flex-start;padding:36px 16px;overflow:auto;background:#080b12cc}
+.modal .box{margin:0;width:100%}
+.modal label{display:block;margin-top:10px;color:var(--muted);font-size:.85rem}
+.modal label input[type=file]{margin-top:6px}
+@media(max-width:860px){.tg{font-size:0;padding:7px 11px}.tg:before{content:"✈";font-size:1.1rem}}

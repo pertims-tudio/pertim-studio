@@ -12,8 +12,16 @@ msg:['Your message','Ваше сообщение'],go:['Send','Отправит�
 eNick:['Nickname: 3–20 letters, digits or _','Никнейм: 3–20 букв, цифр или _'],eTaken:['Nickname is taken','Никнейм занят'],ePass:['Passwords do not match or are too short','Пароли не совпадают или слишком короткие'],eCode:['Wrong or expired code','Код не верный или устарел'],eLogin:['Wrong login or password','Неверный логин или пароль'],eMail:['This email is invalid or already used','Почта неверна или уже занята'],eAny:['Something went wrong. Check the connection and try again','Что-то пошло не так. Проверьте связь и повторите'],eSetup:['Accounts are not set up yet: add keys to config.js','Аккаунты ещё не настроены: добавьте ключи в config.js'],sent:['Code sent, check your inbox and spam','Код отправлен, проверьте входящие и спам'],ok:['Done','Готово'],
 verify:['Admin access: open the verification link we emailed, then sign in again','Для прав админа перейдите по ссылке из письма и войдите снова'],
 accent:['Accent colour','Акцентный цвет'],orange:['Orange','Оранжевый'],teal:['Teal','Бирюзовый'],violet:['Violet','Фиолетовый'],size:['Text size','Размер шрифта'],anim:['Background animation','Анимация фона'],reset:['Reset settings','Сбросить настройки'],
-black:['Blacklist','Чёрный список'],inbox:['Inbox','Входящие'],ban:['Add to blacklist','В чёрный список'],unban:['Remove from blacklist','Убрать из списка']};
+black:['Blacklist','Чёрный список'],inbox:['Inbox','Входящие'],ban:['Add to blacklist','В чёрный список'],unban:['Remove from blacklist','Убрать из списка'],
+projects:['Projects','Проекты'],noProjects:['No projects published yet','Пока нет опубликованных проектов'],addProject:['+ Add project','+ Добавить проект'],tg:['Telegram channel','Telegram-канал'],
+del:['Delete','Удалить'],down:['Download','Скачать'],save:['Save','Сохранить'],cancel:['Cancel','Отмена'],
+tRu:['Title (RU)','Название (RU)'],dRu:['Description (RU)','Описание (RU)'],tEn:['Title (EN)','Название (EN)'],dEn:['Description (EN)','Описание (EN)'],
+cover:['Cover image (optional)','Обложка (необязательно)'],file:['Attached file, up to 700 KB (optional)','Файл для скачивания, до 700 КБ (необязательно)'],
+link:['Direct download link: GitHub Releases / Google Drive / Telegram (optional)','Прямая ссылка на скачивание: GitHub Releases / Google Drive / Telegram (необязательно)'],
+confirmDel:['Delete this project? This cannot be undone.','Удалить этот проект? Действие необратимо.'],
+eTitle:['Enter a title in RU or EN','Введите название на RU или EN'],eBig:['File is bigger than 700 KB — use the direct link field','Файл больше 700 КБ — используйте поле прямой ссылки']};
 const $=s=>document.querySelector(s),COL={orange:'#f4603f',teal:'#27aaa0',violet:'#9b7bff'},DEF={lang:'en',accent:'orange',size:16,anim:true};
+const TG='https://t.me/pertim_studio',MAXFILE=700*1024;
 let S={...DEF};try{S={...DEF,...JSON.parse(localStorage.pertim)}}catch(e){}
 const t=k=>T[k][S.lang=='ru'?1:0],list=k=>t(k).split('|');
 const terms=k=>{const l=list(k);return l[0][0]=='#'?l.map(x=>x[0]=='#'?`<h3>${x.slice(2)}</h3>`:`<p>${x}</p>`).join(''):`<ol>${l.map(x=>`<li>${x}</li>`).join('')}</ol>`};
@@ -37,6 +45,7 @@ function render(){
  $('#authLink').textContent=t(isAdmin()?'admin':user?'logout':'login');$('#authLink').href=isAdmin()?'#admin':'#auth';
  if(p=='home'){app.innerHTML=`<section class="hero"><div><h1>${t('hero')}</h1><p>${t('sub')}</p><a class="btn" href="#order">${t('order')}</a><a class="btn alt" href="#join">${t('join')}</a></div><img src="logo.png" alt="Pertim Studio"></section>`}
  else if(p=='info')app.innerHTML=`<div class="box"><h2>${t('info')}</h2>${list('about').map(x=>`<p>${x}</p>`).join('')}</div>`;
+ else if(p=='projects')projectsPage(app);
  else if(p=='settings'){app.innerHTML=`<div class="box"><h2>${t('settings')}</h2><label>${t('accent')}<select id="accent">${Object.keys(COL).map(k=>`<option value="${k}">${t(k)}</option>`).join('')}</select></label><label>${t('size')}<input id="size" type="range" min="14" max="20"></label><label><input id="anim" type="checkbox">${t('anim')}</label><br>${btn('reset','reset','alt')}</div>`;
   $('#accent').value=S.accent;$('#size').value=S.size;$('#anim').checked=S.anim;
   ['accent','size','anim'].forEach(k=>$('#'+k).onchange=e=>save({[k]:k=='anim'?e.target.checked:e.target.value}));on('reset',()=>save({...DEF,lang:S.lang}))}
@@ -88,6 +97,76 @@ async function adminPage(app){
   on('ban',async()=>{const r=db.collection('bans').doc(id);await(bans.has(id)?r.delete():r.set({at:Date.now()}));$('#dialog').textContent=''})};
  stop.push(db.collection('chats').orderBy('at','desc').onSnapshot(s=>{chats=s.docs;draw()}),db.collection('bans').onSnapshot(s=>{bans=new Set(s.docs.map(d=>d.id));draw()}));
  on('inbox',()=>{dark=false;draw()});on('black',()=>{dark=true;draw()});on('out',()=>{location.hash='home';return auth.signOut()});
+}
+// ---- Раздел «Проекты» ----
+// Сжатие обложки на клиенте (Canvas) до ~1000px в WebP/JPEG, чтобы влезть в лимит документа Firestore
+async function packImg(f){const i=await createImageBitmap(f),k=Math.min(1,1000/Math.max(i.width,i.height)),c=document.createElement('canvas');
+ c.width=Math.max(1,Math.round(i.width*k));c.height=Math.max(1,Math.round(i.height*k));c.getContext('2d').drawImage(i,0,0,c.width,c.height);
+ const webp=c.toDataURL('image/webp',.82).startsWith('data:image/webp')?1:0;let q=.82,out=c.toDataURL(webp?'image/webp':'image/jpeg',q);
+ while(out.length>650000&&q>.35){q-=.12;out=c.toDataURL(webp?'image/webp':'image/jpeg',q)}
+ return out}
+const read=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)});
+
+function projectsPage(app){
+ app.innerHTML=`<div class="box"><h2>${t('projects')}</h2><a class="btn alt" href="${TG}" target="_blank" rel="noopener">${t('tg')}</a><div id="addWrap"></div></div><div class="cards projects" id="grid"></div><div id="modal"></div>`;
+ if(isAdmin()){$('#addWrap').innerHTML=btn('addP','addProject');on('addP',projectForm)}
+ stop.push(db.collection('projects').orderBy('at','desc').onSnapshot(s=>{const g=$('#grid');g.textContent='';
+  if(s.empty){g.innerHTML=`<div class="empty">${t('noProjects')}</div>`;return}
+  s.forEach(d=>g.append(card(d)))},()=>toast('eAny')));
+}
+
+function card(d){
+ const p=d.data();
+ const title=S.lang=='ru'?(p.titleRu||p.titleEn||''):(p.titleEn||p.titleRu||'');
+ const desc=S.lang=='ru'?(p.descRu||p.descEn||''):(p.descEn||p.descRu||'');
+ const c=document.createElement('div');c.className='card proj';
+ if(p.img){const i=document.createElement('img');i.src=p.img;i.alt=title;i.loading='lazy';c.append(i)}
+ const h=document.createElement('h3');h.textContent=title;c.append(h);
+ if(desc){const el=document.createElement('p');el.textContent=desc;c.append(el)}
+ const row=document.createElement('div');row.className='row';
+ if(p.fileId||p.link){const b=document.createElement('button');b.className='btn';b.textContent=t('down');b.onclick=()=>dl(p);row.append(b)}
+ if(p.fileName){const s=document.createElement('span');s.className='hint';s.textContent=`${p.fileName} · ${(p.fileSize/1024).toFixed(1)} KB`;row.append(s)}
+ if(isAdmin()){const x=document.createElement('button');x.className='btn alt';x.textContent=t('del');
+  x.onclick=async()=>{if(!confirm(t('confirmDel')))return;x.disabled=true;
+   try{if(p.fileId)await db.collection('project_files').doc(p.fileId).delete();await db.collection('projects').doc(d.id).delete();toast('ok')}
+   catch(e){console.error(e);toast('eAny');x.disabled=false}};
+  row.append(x)}
+ if(row.childElementCount)c.append(row);
+ return c;
+}
+
+async function dl(p){
+ if(p.fileId){try{const d=await db.collection('project_files').doc(p.fileId).get();if(!d.exists)throw 0;
+  const f=d.data(),a=document.createElement('a');a.href=f.data;a.download=f.name||'file';document.body.append(a);a.click();a.remove()}
+  catch(e){console.error(e);toast('eAny')}}
+ else if(p.link)window.open(p.link,'_blank','noopener');
+}
+
+function projectForm(){
+ $('#modal').innerHTML=`<div class="modal"><div class="box"><h2>${t('addProject')}</h2>
+  ${inp('pTr','tRu')}<textarea id="pDr" rows="2" placeholder="${t('dRu')}" aria-label="${t('dRu')}"></textarea>
+  ${inp('pTe','tEn')}<textarea id="pDe" rows="2" placeholder="${t('dEn')}" aria-label="${t('dEn')}"></textarea>
+  <label>${t('cover')}<input type="file" id="pImg" accept="image/*"></label>
+  <label>${t('file')}<input type="file" id="pFile"></label>
+  <div class="hint" id="pFInfo"></div>
+  ${inp('pLink','link')}
+  <div class="row">${btn('pSave','save')}${btn('pCancel','cancel','alt')}</div>
+ </div></div>`;
+ $('#pFile').onchange=e=>{const f=e.target.files[0];$('#pFInfo').textContent=f?`${f.name} · ${(f.size/1024).toFixed(1)} KB`:''};
+ on('pCancel',()=>$('#modal').textContent='');
+ on('pSave',async()=>{
+  const V=id=>$('#'+id).value.trim();
+  const tr=V('pTr'),dr=V('pDr'),te=V('pTe'),de=V('pDe'),link=V('pLink');
+  if(!tr&&!te)return toast('eTitle');
+  const fImg=$('#pImg').files[0],fFile=$('#pFile').files[0];
+  if(fFile&&fFile.size>MAXFILE)return toast('eBig');
+  const img=fImg?await packImg(fImg):'';
+  const doc={titleRu:tr,descRu:dr,titleEn:te,descEn:de,img,link,fileId:'',fileName:'',fileSize:0,at:Date.now()};
+  if(fFile){const id=db.collection('project_files').doc().id;
+   await db.collection('project_files').doc(id).set({name:fFile.name,size:fFile.size,type:fFile.type,data:await read(fFile),at:Date.now()});
+   doc.fileId=id;doc.fileName=fFile.name;doc.fileSize=fFile.size}
+  await db.collection('projects').add(doc);
+  $('#modal').textContent='';toast('ok')});
 }
 document.querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>save({lang:b.dataset.lang}));
 $('#burger').onclick=()=>$('#nav').classList.toggle('open');
